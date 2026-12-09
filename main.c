@@ -2,36 +2,99 @@
 
 #define SCREEEN_WIDTH 800
 #define SCREEN_HEIGHT 600
+#define TILE_SIZE 32
 
 void DrawGame(void);
+void UpdateGame(void);
+void DrawQuads(void);
+void InitQuads(void);
+void DrawQuads(void);
+
+float bgScroll = 0.0f;
+bool pause = true;
+Texture2D background;
+Texture2D quads;
+
+int map[8][8];
+
 int main(void){
-
     InitWindow(SCREEEN_WIDTH, SCREEN_HEIGHT, "MATCH-3");
-
     InitAudioDevice();
-
     SetTargetFPS(60);
+    background = LoadTexture("graphics/background.png");
+    quads = LoadTexture("graphics/match3.png");
 
-    
     while (!WindowShouldClose()) {
         //update
-        
+        UpdateGame();
         //draw
         DrawGame();
     }
 
+    UnloadTexture(background);
+    UnloadTexture(quads);
     CloseAudioDevice();
-
     CloseWindow();
-
-
     return 0;
 }
 
+void UpdateGame(void){
+    if(IsKeyPressed(KEY_P)){
+        if(pause) pause = false;
+        else pause = true;
+    }
+
+    if(!pause){
+        bgScroll -= 1.1f;
+
+        if (bgScroll <= -background.width) bgScroll = 0;
+        InitQuads();
+    }
+
+} 
+
 void DrawGame(void){
-        BeginDrawing();
+    BeginDrawing();
 
-        ClearBackground(RAYWHITE);
+    ClearBackground(RAYWHITE);
 
-        EndDrawing();
+    DrawTextureEx(background, (Vector2){ bgScroll, 0 }, 0.0f, 2.0f, WHITE);
+    DrawTextureEx(background, (Vector2){ background.width*2 + bgScroll, 0 }, 0.0f, 0.0f, WHITE);
+
+    if(pause) DrawText("game pasued",10,10,10,BLACK );
+
+    DrawQuads();
+
+    EndDrawing();
+}
+
+void InitQuads(void){
+    for (int i = 0; i < 12; i++ ){
+        for (int j = 0; j < 9; j++ ){
+            map[i][j] = GetRandomValue(0, 107);
+        }
+    }    
+}
+
+void DrawQuads(void){
+    for (int i = 0; i < 12; i++ ){
+        for (int j = 0; j < 9; j++ ){
+            int tile = map[i][j];
+
+            Rectangle src = {
+                .x = (tile % 12) * TILE_SIZE,
+                .y = (tile / 12) * TILE_SIZE,
+                .width = TILE_SIZE,
+                .height = TILE_SIZE
+            };
+            Rectangle dest = {
+                i*TILE_SIZE*2,
+                j*TILE_SIZE*2,
+                TILE_SIZE*2,   
+                TILE_SIZE*2   
+            };
+
+            DrawTexturePro(quads, src, dest, (Vector2) {0,0}, 0.0f, WHITE);
+        }
+    }    
 }
