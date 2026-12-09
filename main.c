@@ -18,11 +18,14 @@ Texture2D quads;
 int map[8][8];
 
 int main(void){
+
     InitWindow(SCREEEN_WIDTH, SCREEN_HEIGHT, "MATCH-3");
     InitAudioDevice();
     SetTargetFPS(60);
     background = LoadTexture("graphics/background.png");
     quads = LoadTexture("graphics/match3.png");
+
+    InitQuads();
 
     while (!WindowShouldClose()) {
         //update
@@ -47,8 +50,9 @@ void UpdateGame(void){
     if(!pause){
         bgScroll -= 1.1f;
 
-        if (bgScroll <= -background.width) bgScroll = 0;
-        InitQuads();
+        if (bgScroll <= -background.width) {
+            bgScroll = 0;
+        }
     }
 
 } 
@@ -61,24 +65,25 @@ void DrawGame(void){
     DrawTextureEx(background, (Vector2){ bgScroll, 0 }, 0.0f, 2.0f, WHITE);
     DrawTextureEx(background, (Vector2){ background.width*2 + bgScroll, 0 }, 0.0f, 0.0f, WHITE);
 
-    if(pause) DrawText("game pasued",10,10,10,BLACK );
-
     DrawQuads();
 
+    if(pause) {
+        DrawText("game pasued",10,10,10,BLACK );
+    }
     EndDrawing();
 }
 
 void InitQuads(void){
-    for (int i = 0; i < 12; i++ ){
-        for (int j = 0; j < 9; j++ ){
+    for (int i = 0; i < 8; i++ ){
+        for (int j = 0; j < 8; j++ ){
             map[i][j] = GetRandomValue(0, 107);
         }
     }    
 }
 
 void DrawQuads(void){
-    for (int i = 0; i < 12; i++ ){
-        for (int j = 0; j < 9; j++ ){
+    for (int i = 0; i < 8; i++ ){
+        for (int j = 0; j < 8; j++ ){
             int tile = map[i][j];
 
             Rectangle src = {
@@ -88,10 +93,10 @@ void DrawQuads(void){
                 .height = TILE_SIZE
             };
             Rectangle dest = {
-                i*TILE_SIZE*2,
-                j*TILE_SIZE*2,
-                TILE_SIZE*2,   
-                TILE_SIZE*2   
+                100 + i*TILE_SIZE * 1.2f,
+                50 + j*TILE_SIZE* 1.2f,
+                TILE_SIZE* 1.2f,   
+                TILE_SIZE * 1.2f  
             };
 
             DrawTexturePro(quads, src, dest, (Vector2) {0,0}, 0.0f, WHITE);
