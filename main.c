@@ -3,6 +3,7 @@
 #define SCREEEN_WIDTH 800
 #define SCREEN_HEIGHT 600
 #define TILE_SIZE 32
+#define BOARD_SIZE 8
 
 void DrawGame(void);
 void UpdateGame(void);
@@ -14,8 +15,11 @@ float bgScroll = 0.0f;
 bool pause = true;
 Texture2D background;
 Texture2D quads;
-Vector2 mousePos;
+Vector2 mousePos = {0,0};
 bool selected = false;
+int boardWidth, boardHeigt;
+Vector2 gridOrigin;
+Vector2 selctedTile = {-1,-1};
 
 int map[8][8];
 
@@ -29,7 +33,6 @@ int main(void){
     quads = LoadTexture("graphics/match3.png");
 
     InitQuads();
-    mousePos = (Vector2){100, 50};
 
     while (!WindowShouldClose()) {
         //update
@@ -63,31 +66,64 @@ void UpdateGame(void){
         }
         
         mousePos = GetMousePosition();
+        if(IsMouseButtonPressed(MOUSE_BUTTON_LEFT)){
+            int x = (mousePos.x - gridOrigin.x) / TILE_SIZE;
+            int y = (mousePos.y - gridOrigin.y) / TILE_SIZE;
 
-        for (int i = 0; i < 8; i++ ){
-            for (int j = 0; j < 8; j++ ){
-                int tile = map[i][j];
-
-                Rectangle src = {
-                    .x = (tile % 12) * TILE_SIZE,
-                    .y = (tile / 12) * TILE_SIZE,
-                    .width = TILE_SIZE,
-                    .height = TILE_SIZE
-                };
-                Rectangle dest = {
-                    100 + i*TILE_SIZE * 1.2f,
-                    50 + j*TILE_SIZE* 1.2f,
-                    TILE_SIZE* 1.2f,   
-                    TILE_SIZE * 1.2f  
-                };
-
-                if (mousePos.x == dest.x && mousePos.y == dest.y){
-                    if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) selected = true; 
-                }
+            if(x >= 0 && x < BOARD_SIZE && y >= 0 && y < BOARD_SIZE){
+                selctedTile = (Vector2){x, y};        
             }
         }
+
     }
 } 
+
+void InitQuads(void){
+    for (int i = 0; i < 8; i++ ){
+        for (int j = 0; j < 8; j++ ){
+            map[i][j] = GetRandomValue(0, 107);
+        }
+    }    
+    boardWidth = BOARD_SIZE * TILE_SIZE;
+    boardHeigt = BOARD_SIZE * TILE_SIZE;
+
+    gridOrigin = (Vector2){
+        100, 50
+    };
+}
+
+void DrawQuads(void){
+    for (int i = 0; i < 8; i++ ){
+        for (int j = 0; j < 8; j++ ){
+            int tile = map[i][j];
+
+            Rectangle src = {
+                (tile % 12) * TILE_SIZE,
+                (tile / 12) * TILE_SIZE,
+                TILE_SIZE,
+                TILE_SIZE
+            };
+            Rectangle dest = {
+                100 + i*TILE_SIZE ,
+                50 + j*TILE_SIZE,
+                TILE_SIZE,   
+                TILE_SIZE   
+            };
+
+            DrawTexturePro(quads, src, dest, (Vector2) {0,0}, 0.0f, WHITE);
+
+
+            if(selctedTile.x >= 0){
+                Rectangle highlightTile = {
+                    gridOrigin.x + (selctedTile.x * TILE_SIZE) ,
+                    gridOrigin.y + (selctedTile.y * TILE_SIZE) ,
+                    TILE_SIZE , TILE_SIZE 
+                };
+                DrawRectangleLinesEx(highlightTile, 2.0 , RED);
+            } 
+        }
+    }    
+}
 
 void DrawGame(void){
     BeginDrawing();
@@ -97,45 +133,12 @@ void DrawGame(void){
     DrawTextureEx(background, (Vector2){ bgScroll, 0 }, 0.0f, 2.0f, WHITE);
     DrawTextureEx(background, (Vector2){ background.width*2 + bgScroll, 0 }, 0.0f, 0.0f, WHITE);
     DrawQuads();
-    DrawRectangle(mousePos.x, mousePos.y, TILE_SIZE , TILE_SIZE , RED);
 
 
     if(pause) {
         DrawText("game pasued",10,10,10,BLACK );
     }
+    if(IsCursorHidden()) DrawText("cursor hidden",10,30,10,BLACK );
     EndDrawing();
 }
 
-void InitQuads(void){
-    for (int i = 0; i < 8; i++ ){
-        for (int j = 0; j < 8; j++ ){
-            map[i][j] = GetRandomValue(0, 107);
-        }
-    }    
-}
-
-void DrawQuads(void){
-    for (int i = 0; i < 8; i++ ){
-        for (int j = 0; j < 8; j++ ){
-            int tile = map[i][j];
-
-            Rectangle src = {
-                .x = (tile % 12) * TILE_SIZE,
-                .y = (tile / 12) * TILE_SIZE,
-                .width = TILE_SIZE,
-                .height = TILE_SIZE
-            };
-            Rectangle dest = {
-                100 + i*TILE_SIZE * 1.2f,
-                50 + j*TILE_SIZE* 1.2f,
-                TILE_SIZE* 1.2f,   
-                TILE_SIZE * 1.2f  
-            };
-
-            DrawTexturePro(quads, src, dest, (Vector2) {0,0}, 0.0f, WHITE);
-            if (selected){
-                DrawRectangle(dest.x, dest.y,  dest.width, dest.height, RED);
-            }
-        }
-    }    
-}
