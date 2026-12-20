@@ -6,8 +6,8 @@
 #define TILE_SIZE 32
 #define BOARD_SIZE 8
 
-void DrawGame(void);
 void UpdateGame(void);
+void DrawGame(void);
 void DrawQuads(void);
 void InitQuads(void);
 void DrawQuads(void);
@@ -16,6 +16,7 @@ void RemoveMatch(void);
 void AapplyGravity(void);
 bool IsAdjecent(Vector2 tile1, Vector2 tile2);
 void SwapTiles(Vector2 tile1, Vector2 tile2);
+bool HasMatch(void);
 
 float bgScroll = 0.0f;
 bool pause = true;
@@ -68,11 +69,6 @@ void UpdateGame(void){
             bgScroll = 0;
         }
 
-        if (IsKeyPressed(KEY_H)){
-            CheckMatch();
-            RemoveMatch();
-            AapplyGravity();
-        } 
         
         mousePos = GetMousePosition();
         if(IsMouseButtonPressed(MOUSE_BUTTON_LEFT)){
@@ -87,9 +83,15 @@ void UpdateGame(void){
                 else {
                     if (IsAdjecent(selectedTile, clickedTile)) {
                         SwapTiles(selectedTile, clickedTile);
-                    }
+                        CheckMatch();
 
-                    selectedTile = (Vector2){-1, -1};
+                        if(HasMatch()){
+                            RemoveMatch();
+                            AapplyGravity();
+                        }
+
+                        selectedTile = (Vector2){-1, -1};
+                    }
                 }
             }
         }
@@ -229,7 +231,6 @@ void AapplyGravity(void){
 }
 
 void SwapTiles(Vector2 tile1, Vector2 tile2){
-    int temp;
 
     int row1 = tile1.y;
     int col1 = tile1.x;
@@ -237,7 +238,7 @@ void SwapTiles(Vector2 tile1, Vector2 tile2){
     int row2 = tile2.y;
     int col2 = tile2.x;
 
-    map[row1][col1] = temp;
+    int temp = map[row1][col1];
     map[row1][col1] = map[row2][col2];
     map[row2][col2] = temp;
 
@@ -248,4 +249,15 @@ bool IsAdjecent(Vector2 tile1, Vector2 tile2){
     int y = abs((int)tile1.y - (int)tile2.y);
 
     return (x + y) == 1;
+}
+
+bool HasMatch(void){
+    for (int i = 0; i < BOARD_SIZE; i++){
+        for (int j = 0; j < BOARD_SIZE; j++){
+            if (matches[i][j]){
+                return true;
+            }
+        }
+    }
+    return false;
 }
