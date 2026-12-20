@@ -17,6 +17,7 @@ void AapplyGravity(void);
 bool IsAdjecent(Vector2 tile1, Vector2 tile2);
 void SwapTiles(Vector2 tile1, Vector2 tile2);
 bool HasMatch(void);
+int GetColors(int spriteId);
 
 float bgScroll = 0.0f;
 bool pause = true;
@@ -31,8 +32,9 @@ Vector2 selectedTile = {-1,-1};
 int map[BOARD_SIZE][BOARD_SIZE];
 bool matches[BOARD_SIZE][BOARD_SIZE];
 
-int main(void){
+const int colors[9][2] = {{0, 1}, {0, 1},{2, 3},{2, 3},{2, 4},{5, 6},{5, 7},{8, 7},{8, 7}};
 
+int main(void){
     InitWindow(SCREEEN_WIDTH, SCREEN_HEIGHT, "MATCH-3");
     InitAudioDevice();
     SetTargetFPS(60);
@@ -69,9 +71,9 @@ void UpdateGame(void){
             bgScroll = 0;
         }
 
-        
-        mousePos = GetMousePosition();
         if(IsMouseButtonPressed(MOUSE_BUTTON_LEFT)){
+            mousePos = GetMousePosition();
+
             int x = (mousePos.x - gridOrigin.x) / TILE_SIZE;
             int y = (mousePos.y - gridOrigin.y) / TILE_SIZE;
             if(x >= 0 && x < BOARD_SIZE && y >= 0 && y < BOARD_SIZE){
@@ -85,14 +87,24 @@ void UpdateGame(void){
                         SwapTiles(selectedTile, clickedTile);
                         CheckMatch();
 
-                        if(HasMatch()){
+                        if (HasMatch()) {
                             RemoveMatch();
                             AapplyGravity();
                         }
-
-                        selectedTile = (Vector2){-1, -1};
+                        else {
+                            SwapTiles(selectedTile, clickedTile);
+                        }
                     }
+                    else {
+                        selectedTile = clickedTile;
+                        return;
+                    }
+
+                    selectedTile = (Vector2){-1, -1};
                 }
+            }
+            else {
+                selectedTile = (Vector2){-1, -1};
             }
         }
 
@@ -127,25 +139,29 @@ void DrawQuads(void){
                 TILE_SIZE
             };
             Rectangle dest = {
-                100 + j*TILE_SIZE ,
-                50 + i*TILE_SIZE,
+                gridOrigin.x + j*TILE_SIZE ,
+                gridOrigin.y + i*TILE_SIZE,
                 TILE_SIZE,
                 TILE_SIZE   
             };
             
-            Color tint = matches[i][j] ? RED : WHITE;
-            DrawTexturePro(quads, src, dest, (Vector2) {0,0}, 0.0f, tint);
+            DrawTexturePro(quads, src, dest, (Vector2) {0,0}, 0.0f, WHITE);
 
-            if(selectedTile.x >= 0){
-                Rectangle highlightTile = {
-                    gridOrigin.x + (selectedTile.x * TILE_SIZE) ,
-                    gridOrigin.y + (selectedTile.y * TILE_SIZE) ,
-                    TILE_SIZE , TILE_SIZE 
-                };
-                DrawRectangleLinesEx(highlightTile, 2.0 , RED);
-            } 
+            if (matches[i][j]) {
+                DrawRectangleLinesEx(dest, 1.5, GREEN); 
+            }
+
         }
     }    
+
+    if(selectedTile.x >= 0){
+        Rectangle highlightTile = {
+            gridOrigin.x + (selectedTile.x * TILE_SIZE) ,
+            gridOrigin.y + (selectedTile.y * TILE_SIZE) ,
+            TILE_SIZE , TILE_SIZE 
+        };
+        DrawRectangleLinesEx(highlightTile, 2.0 , RED);
+    } 
 }
 
 void DrawGame(void){
@@ -153,21 +169,14 @@ void DrawGame(void){
 
     ClearBackground(RAYWHITE);
 
-   DrawTextureEx(background, (Vector2){ bgScroll, 0 }, 0.0f, 2.0f, WHITE);
-   DrawTextureEx(background, (Vector2){ background.width*2 + bgScroll, 0 }, 0.0f, 0.0f, WHITE);
-   DrawQuads();
+    DrawTextureEx(background, (Vector2){ bgScroll, 0 }, 0.0f, 2.0f, WHITE);
+    DrawTextureEx(background, (Vector2){ background.width*2 + bgScroll, 0 }, 0.0f, 0.0f, WHITE);
+    DrawQuads();
 
-
-   if(pause) {
+    if(pause) {
        DrawText("game pasued",10,10,10,BLACK );
-   }
-   if(IsCursorHidden()) DrawText("cursor hidden",10,30,10,BLACK );
-
-   for (int i = 0; i < BOARD_SIZE; i++){
-       for (int j = 0; j < BOARD_SIZE; j++){
-       }
-   }
-   EndDrawing();
+    }
+    EndDrawing();
 }
 
 void CheckMatch(void){
@@ -179,9 +188,9 @@ void CheckMatch(void){
 
     for (int i = 0; i < BOARD_SIZE; i++){
         for (int j = 0; j < BOARD_SIZE - 2 ; j++){
-            int tile = map[i][j];
-            
-            if (tile == map[i][j + 1] && tile == map[i][j + 2]){
+            int tile = GetColors(map[i][j]);
+
+            if (tile != -1 && tile == GetColors(map[i][j + 1]) && tile == GetColors(map[i][j + 2])){
                 matches[i][j] = true;
                 matches[i][j+ 1] = true;
                 matches[i][j + 2] = true;
@@ -191,9 +200,9 @@ void CheckMatch(void){
 
     for (int j = 0; j < BOARD_SIZE; j++){
         for (int i = 0; i < BOARD_SIZE - 2 ; i++){
-            int tile = map[i][j];
+            int tile = GetColors(map[i][j]);
 
-            if (tile == map[i + 1][j] && tile == map[i + 2][j]){
+            if (tile != -1 && tile == GetColors(map[i + 1][j]) && tile == GetColors(map[i + 2][j])){
                 matches[i][j] = true;
                 matches[i + 1][j] = true;
                 matches[i + 2][j] = true;
@@ -227,21 +236,18 @@ void AapplyGravity(void){
             map[i][j] = GetRandomValue(0, 107);
         }
     }
-
 }
 
 void SwapTiles(Vector2 tile1, Vector2 tile2){
-
     int row1 = tile1.y;
     int col1 = tile1.x;
-
     int row2 = tile2.y;
     int col2 = tile2.x;
 
     int temp = map[row1][col1];
+
     map[row1][col1] = map[row2][col2];
     map[row2][col2] = temp;
-
 }
 
 bool IsAdjecent(Vector2 tile1, Vector2 tile2){
@@ -260,4 +266,13 @@ bool HasMatch(void){
         }
     }
     return false;
+}
+int GetColors(int spriteId){
+    if (spriteId < 0 || spriteId >= 108) {
+        return -1;
+    }
+    int x = spriteId / 12;
+    int y = spriteId % 12;
+
+    return colors[x][y / 6];
 }
