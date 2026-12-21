@@ -18,6 +18,8 @@ bool IsAdjecent(Vector2 tile1, Vector2 tile2);
 void SwapTiles(Vector2 tile1, Vector2 tile2);
 bool HasMatch(void);
 int GetColors(int spriteId);
+void ResetBoard();
+bool HasPossibleMatch(void);
 
 float bgScroll = 0.0f;
 bool pause = true;
@@ -91,6 +93,10 @@ void UpdateGame(void){
                             RemoveMatch();
                             AapplyGravity();
                         }
+
+                        if (!HasPossibleMatch()) {
+                            ResetBoard();
+                        }
                         else {
                             SwapTiles(selectedTile, clickedTile);
                         }
@@ -146,11 +152,6 @@ void DrawQuads(void){
             };
             
             DrawTexturePro(quads, src, dest, (Vector2) {0,0}, 0.0f, WHITE);
-
-            if (matches[i][j]) {
-                DrawRectangleLinesEx(dest, 1.5, GREEN); 
-            }
-
         }
     }    
 
@@ -275,4 +276,29 @@ int GetColors(int spriteId){
     int y = spriteId % 12;
 
     return colors[x][y / 6];
+}
+
+bool HasPossibleMatch(void){
+    for (int i = 0; i < BOARD_SIZE; i++){
+        for (int j = 0; j < BOARD_SIZE; j++){
+            if (j < (BOARD_SIZE - 1)) {
+                SwapTiles((Vector2) {j, i}, (Vector2) {j + 1, i});
+                CheckMatch();
+                bool found = HasMatch();
+                SwapTiles((Vector2) {j, i}, (Vector2) {j + 1, i});
+                
+                if(found) return true;
+
+                ;
+            }
+        }
+    }
+    return false;
+}
+
+void ResetBoard(){
+    while (HasMatch() || !HasPossibleMatch()) {
+        InitQuads();
+        CheckMatch();
+    }
 }
