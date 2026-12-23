@@ -5,7 +5,15 @@
 #define SCREEN_HEIGHT 600
 #define TILE_SIZE 32
 #define BOARD_SIZE 8
+#define MAX_LEVELS 3
 
+typedef struct{
+    bool mainMenu;
+    bool pauseMenu;
+    bool gameOver;
+}GAME_STATE;
+
+void RunGame(void);
 void UpdateGame(void);
 void DrawGame(void);
 void DrawQuads(void);
@@ -18,11 +26,13 @@ bool IsAdjecent(Vector2 tile1, Vector2 tile2);
 void SwapTiles(Vector2 tile1, Vector2 tile2);
 bool HasMatch(void);
 int GetColors(int spriteId);
-void ResetBoard();
+void ResetBoard(void);
 bool HasPossibleMatch(void);
+void ManageLevels(void);
+void ResetGame(void);
 
 float bgScroll = 0.0f;
-bool pause = true;
+bool pause = false;
 Texture2D background;
 Texture2D quads;
 Vector2 mousePos = {0,0};
@@ -30,11 +40,21 @@ bool selected = false;
 int boardWidth, boardHeigt;
 Vector2 gridOrigin;
 Vector2 selectedTile = {-1,-1};
+int score = 0;
+int levels = 0;
+int goal = 2000;
 
 int map[BOARD_SIZE][BOARD_SIZE];
 bool matches[BOARD_SIZE][BOARD_SIZE];
 
+GAME_STATE gameState = {
+    .mainMenu = true,
+    .gameOver = false,
+    .pauseMenu = false
+};
+
 const int colors[9][2] = {{0, 1}, {0, 1},{2, 3},{2, 3},{2, 4},{5, 6},{5, 7},{8, 7},{8, 7}};
+Font font;
 
 int main(void){
     InitWindow(SCREEEN_WIDTH, SCREEN_HEIGHT, "MATCH-3");
@@ -43,36 +63,49 @@ int main(void){
 
     background = LoadTexture("graphics/background.png");
     quads = LoadTexture("graphics/match3.png");
+    font = LoadFont("fonts/font.ttf");
 
     InitQuads();
 
     while (!WindowShouldClose()) {
-        //update
-        UpdateGame();
-        //draw
-        DrawGame();
+        RunGame();
     }
-
+    
     UnloadTexture(background);
     UnloadTexture(quads);
     CloseAudioDevice();
     CloseWindow();
+
     return 0;
 }
 
 void UpdateGame(void){
-    if(IsKeyPressed(KEY_P)){
-        if(pause) pause = false;
-        else pause = true;
+    if(IsKeyPressed(KEY_ENTER)){
+        gameState.mainMenu = false;
+    }
+    if(IsKeyPressed(KEY_R)){
+        gameState.gameOver = false;
+        ResetGame();
     }
 
+    if(IsKeyPressed(KEY_P)){
+        if(pause) {
+            pause = false;
+            gameState.pauseMenu = false;
+        }
+        else{
+            pause = true;
+            gameState.pauseMenu = true;
+        }
+    }
 
-    if(!pause){
+    if(!pause && !gameState.mainMenu && !gameState.gameOver){
         bgScroll -= 1.1f;
         if (bgScroll <= -background.width) {
             bgScroll = 0;
         }
 
+        
         if(IsMouseButtonPressed(MOUSE_BUTTON_LEFT)){
             mousePos = GetMousePosition();
 
@@ -92,29 +125,28 @@ void UpdateGame(void){
                         if (HasMatch()) {
                             RemoveMatch();
                             AapplyGravity();
-                        }
-
-                        if (!HasPossibleMatch()) {
-                            ResetBoard();
+                            score += 300;
+                            if (!HasPossibleMatch()) {
+                                ResetBoard();
+                            }
                         }
                         else {
                             SwapTiles(selectedTile, clickedTile);
                         }
+                        selectedTile = (Vector2){-1, -1};
                     }
                     else {
                         selectedTile = clickedTile;
-                        return;
                     }
 
-                    selectedTile = (Vector2){-1, -1};
                 }
             }
             else {
                 selectedTile = (Vector2){-1, -1};
             }
         }
-
     }
+    ManageLevels();
 } 
 
 void InitQuads(void){
@@ -170,13 +202,36 @@ void DrawGame(void){
 
     ClearBackground(RAYWHITE);
 
-    DrawTextureEx(background, (Vector2){ bgScroll, 0 }, 0.0f, 2.0f, WHITE);
-    DrawTextureEx(background, (Vector2){ background.width*2 + bgScroll, 0 }, 0.0f, 0.0f, WHITE);
-    DrawQuads();
-
-    if(pause) {
-       DrawText("game pasued",10,10,10,BLACK );
+    if (!gameState.gameOver && !gameState.mainMenu) {
+        DrawTextureEx(background, (Vector2){ bgScroll, 0 }, 0.0f, 2.0f, WHITE);
+        DrawTextureEx(background, (Vector2){ background.width*2 + bgScroll, 0 }, 0.0f, 0.0f, WHITE);
+        DrawQuads();
+        
+        DrawRectangle(500, 40, 250, 250, BLACK);
+        DrawTextEx(font, TextFormat("Level: %i", levels), (Vector2){550, 41}, font.baseSize, 0.0, GREEN);
+        DrawTextEx(font, TextFormat("score: %i", score), (Vector2){550, 70}, font.baseSize, 0.0, GREEN);
+        DrawTextEx(font, TextFormat("goal: %i", goal), (Vector2){550, 100}, font.baseSize, 0.0, GREEN);
+        if(gameState.pauseMenu) {
+            DrawRectangle(0,0, 800, 600, BLACK);
+            DrawTextEx(font,"MATCH-3" , (Vector2){(GetScreenWidth() / 2) - 135, (GetScreenHeight() / 2) - 100}, font.baseSize * 2, 0.0, RED);
+            DrawTextEx(font,"Unpause [P]" , (Vector2){(GetScreenWidth() / 2) - 100, (GetScreenHeight() / 2) - 40}, font.baseSize , 0.0, GREEN);
+            DrawTextEx(font,"Exit [ESC]" , (Vector2){(GetScreenWidth() / 2) - 90, (GetScreenHeight() / 2) - 10}, font.baseSize , 0.0, BLUE);
+        }
     }
+    
+    if (gameState.mainMenu) {
+        DrawRectangle(0,0, 800, 600, BLACK);
+        DrawTextEx(font,"MATCH-3" , (Vector2){(GetScreenWidth() / 2) - 135, (GetScreenHeight() / 2) - 100}, font.baseSize * 2, 0.0, RED);
+        DrawTextEx(font,"Play [ENTER]" , (Vector2){(GetScreenWidth() / 2) - 100, (GetScreenHeight() / 2) - 40}, font.baseSize , 0.0, GREEN);
+        DrawTextEx(font,"Exit [ESC]" , (Vector2){(GetScreenWidth() / 2) - 90, (GetScreenHeight() / 2) - 10}, font.baseSize , 0.0, BLUE);
+    }
+    if (gameState.gameOver) {
+        DrawRectangle(0,0, 800, 600, BLACK);
+        DrawTextEx(font,"MATCH-3" , (Vector2){(GetScreenWidth() / 2) - 135, (GetScreenHeight() / 2) - 100}, font.baseSize * 2, 0.0, RED);
+        DrawTextEx(font,"Replay [R]" , (Vector2){(GetScreenWidth() / 2) - 100, (GetScreenHeight() / 2) - 40}, font.baseSize , 0.0, GREEN);
+        DrawTextEx(font,"Exit [ESC]" , (Vector2){(GetScreenWidth() / 2) - 90, (GetScreenHeight() / 2) - 10}, font.baseSize , 0.0, BLUE);
+    }
+
     EndDrawing();
 }
 
@@ -186,7 +241,6 @@ void CheckMatch(void){
             matches[i][j] = false;
         }
     }
-
     for (int i = 0; i < BOARD_SIZE; i++){
         for (int j = 0; j < BOARD_SIZE - 2 ; j++){
             int tile = GetColors(map[i][j]);
@@ -268,6 +322,7 @@ bool HasMatch(void){
     }
     return false;
 }
+
 int GetColors(int spriteId){
     if (spriteId < 0 || spriteId >= 108) {
         return -1;
@@ -288,8 +343,14 @@ bool HasPossibleMatch(void){
                 SwapTiles((Vector2) {j, i}, (Vector2) {j + 1, i});
                 
                 if(found) return true;
-
-                ;
+            }
+            if (i < (BOARD_SIZE - 1)) {
+                SwapTiles((Vector2) {j, i}, (Vector2) {j, i + 1});
+                CheckMatch();
+                bool found = HasMatch();
+                SwapTiles((Vector2) {j, i}, (Vector2) {j, i + 1});
+                
+                if(found) return true;
             }
         }
     }
@@ -297,8 +358,45 @@ bool HasPossibleMatch(void){
 }
 
 void ResetBoard(){
-    while (HasMatch() || !HasPossibleMatch()) {
+    do {
         InitQuads();
         CheckMatch();
     }
+    while (HasMatch() || !HasPossibleMatch());
+
+    CheckMatch();
+    
 }
+
+void ManageLevels(void){
+    if (score > 2000) {
+        goal = 3500;
+        levels = 1;
+    }
+    if (score > 3500) {
+        goal = 5000;
+        levels += 1;
+    }
+    if (score > 5000) {
+        levels += 1;
+    }
+    if (levels == MAX_LEVELS) {
+        gameState.gameOver = true;
+    }
+
+}
+
+void RunGame(void){
+    UpdateGame();
+    DrawGame();
+}
+
+void ResetGame(void){
+    InitQuads();
+    gameState.gameOver = false;
+    score = 0;
+    goal = 2000;
+    levels = 0;
+}
+
+
