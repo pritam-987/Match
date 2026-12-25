@@ -5,7 +5,7 @@
 #define SCREEN_HEIGHT 600
 #define TILE_SIZE 32
 #define BOARD_SIZE 8
-#define MAX_LEVELS 3
+#define MAX_LEVELS 10
 
 typedef struct{
     bool mainMenu;
@@ -21,7 +21,7 @@ void InitQuads(void);
 void DrawQuads(void);
 void CheckMatch(void);
 void RemoveMatch(void);
-void AapplyGravity(void);
+void ApplyGravity(void);
 bool IsAdjecent(Vector2 tile1, Vector2 tile2);
 void SwapTiles(Vector2 tile1, Vector2 tile2);
 bool HasMatch(void);
@@ -31,10 +31,18 @@ bool HasPossibleMatch(void);
 void ManageLevels(void);
 void ResetGame(void);
 
-float bgScroll = 0.0f;
-bool pause = false;
 Texture2D background;
 Texture2D quads;
+
+Sound match;
+Sound levelUp;
+Sound selectTile;
+Music music;
+Sound gameOver;
+
+Font font;
+float bgScroll = 0.0f;
+bool pause = false;
 Vector2 mousePos = {0,0};
 bool selected = false;
 int boardWidth, boardHeigt;
@@ -54,7 +62,6 @@ GAME_STATE gameState = {
 };
 
 const int colors[9][2] = {{0, 1}, {0, 1},{2, 3},{2, 3},{2, 4},{5, 6},{5, 7},{8, 7},{8, 7}};
-Font font;
 
 int main(void){
     InitWindow(SCREEEN_WIDTH, SCREEN_HEIGHT, "MATCH-3");
@@ -65,7 +72,15 @@ int main(void){
     quads = LoadTexture("graphics/match3.png");
     font = LoadFont("fonts/font.ttf");
 
-    InitQuads();
+    match = LoadSound("sounds/match.wav");    
+    levelUp = LoadSound("sounds/next-level.wav");
+    selectTile = LoadSound("sounds/select.wav");    
+    music = LoadMusicStream("sounds/music.mp3");    
+    gameOver = LoadSound("sounds/gameOver.wav");    
+
+    ResetBoard();
+
+    PlayMusicStream(music);
 
     while (!WindowShouldClose()) {
         RunGame();
@@ -84,8 +99,13 @@ void UpdateGame(void){
         gameState.mainMenu = false;
     }
     if(IsKeyPressed(KEY_R)){
-        gameState.gameOver = false;
-        ResetGame();
+        if (gameState.gameOver) {
+            gameState.gameOver = false;
+            ResetGame();
+        }
+        if (!gameState.gameOver) {
+            ResetBoard();
+        }
     }
 
     if(IsKeyPressed(KEY_P)){
@@ -100,11 +120,11 @@ void UpdateGame(void){
     }
 
     if(!pause && !gameState.mainMenu && !gameState.gameOver){
+        UpdateMusicStream(music);
         bgScroll -= 1.1f;
         if (bgScroll <= -background.width) {
             bgScroll = 0;
         }
-
         
         if(IsMouseButtonPressed(MOUSE_BUTTON_LEFT)){
             mousePos = GetMousePosition();
@@ -115,6 +135,7 @@ void UpdateGame(void){
                 Vector2 clickedTile = {x, y};
 
                 if (selectedTile.x == -1) {
+                    PlaySound(selectTile);
                     selectedTile = clickedTile;                
                 }
                 else {
@@ -123,8 +144,9 @@ void UpdateGame(void){
                         CheckMatch();
 
                         if (HasMatch()) {
+                            PlaySound(match);
                             RemoveMatch();
-                            AapplyGravity();
+                            ApplyGravity();
                             score += 300;
                             if (!HasPossibleMatch()) {
                                 ResetBoard();
@@ -208,7 +230,7 @@ void DrawGame(void){
         DrawQuads();
         
         DrawRectangle(500, 40, 250, 250, BLACK);
-        DrawTextEx(font, TextFormat("Level: %i", levels), (Vector2){550, 41}, font.baseSize, 0.0, GREEN);
+        DrawTextEx(font, TextFormat("Level: %i/10", levels), (Vector2){550, 41}, font.baseSize, 0.0, GREEN);
         DrawTextEx(font, TextFormat("score: %i", score), (Vector2){550, 70}, font.baseSize, 0.0, GREEN);
         DrawTextEx(font, TextFormat("goal: %i", goal), (Vector2){550, 100}, font.baseSize, 0.0, GREEN);
         if(gameState.pauseMenu) {
@@ -216,6 +238,9 @@ void DrawGame(void){
             DrawTextEx(font,"MATCH-3" , (Vector2){(GetScreenWidth() / 2) - 135, (GetScreenHeight() / 2) - 100}, font.baseSize * 2, 0.0, RED);
             DrawTextEx(font,"Unpause [P]" , (Vector2){(GetScreenWidth() / 2) - 100, (GetScreenHeight() / 2) - 40}, font.baseSize , 0.0, GREEN);
             DrawTextEx(font,"Exit [ESC]" , (Vector2){(GetScreenWidth() / 2) - 90, (GetScreenHeight() / 2) - 10}, font.baseSize , 0.0, BLUE);
+        }
+        if (!HasPossibleMatch()) {
+            DrawText("reset board", 700, 500, 14, BLACK);
         }
     }
     
@@ -226,8 +251,9 @@ void DrawGame(void){
         DrawTextEx(font,"Exit [ESC]" , (Vector2){(GetScreenWidth() / 2) - 90, (GetScreenHeight() / 2) - 10}, font.baseSize , 0.0, BLUE);
     }
     if (gameState.gameOver) {
+        PlaySound(gameOver);
         DrawRectangle(0,0, 800, 600, BLACK);
-        DrawTextEx(font,"MATCH-3" , (Vector2){(GetScreenWidth() / 2) - 135, (GetScreenHeight() / 2) - 100}, font.baseSize * 2, 0.0, RED);
+        DrawTextEx(font,"YOU WON" , (Vector2){(GetScreenWidth() / 2) - 135, (GetScreenHeight() / 2) - 100}, font.baseSize * 2, 0.0, RED);
         DrawTextEx(font,"Replay [R]" , (Vector2){(GetScreenWidth() / 2) - 100, (GetScreenHeight() / 2) - 40}, font.baseSize , 0.0, GREEN);
         DrawTextEx(font,"Exit [ESC]" , (Vector2){(GetScreenWidth() / 2) - 90, (GetScreenHeight() / 2) - 10}, font.baseSize , 0.0, BLUE);
     }
@@ -276,7 +302,7 @@ void RemoveMatch(void){
     }
 }
 
-void AapplyGravity(void){
+void ApplyGravity(void){
     int emptyRow;
     for (int j = 0; j < BOARD_SIZE; j++){
         emptyRow = BOARD_SIZE - 1;
@@ -369,16 +395,56 @@ void ResetBoard(){
 }
 
 void ManageLevels(void){
-    if (score > 2000) {
+    SetSoundVolume(levelUp, 0.3);
+    if (score > goal) {
         goal = 3500;
         levels = 1;
+        PlaySound(levelUp);
     }
-    if (score > 3500) {
+    if (score > goal) {
         goal = 5000;
         levels += 1;
+        PlaySound(levelUp);
     }
-    if (score > 5000) {
+    if (score > goal) {
+        goal = 6700;
         levels += 1;
+        PlaySound(levelUp);
+    }
+    if (score > goal) {
+        goal = 8000;
+        levels += 1;
+        PlaySound(levelUp);
+    }
+    if (score > goal) {
+        goal = 10000;
+        levels += 1;
+        PlaySound(levelUp);
+    }
+    if (score > goal) {
+        goal = 12000;
+        levels += 1;
+        PlaySound(levelUp);
+    }
+    if (score > goal) {
+        goal = 14500;
+        levels += 1;
+        PlaySound(levelUp);
+    }
+    if (score > goal) {
+        goal = 16000;
+        levels += 1;
+        PlaySound(levelUp);
+    }
+    if (score > goal) {
+        goal = 18500;
+        levels += 1;
+        PlaySound(levelUp);
+    }
+    if (score > goal) {
+        goal = 20000;
+        levels += 1;
+        PlaySound(levelUp);
     }
     if (levels == MAX_LEVELS) {
         gameState.gameOver = true;
@@ -392,7 +458,7 @@ void RunGame(void){
 }
 
 void ResetGame(void){
-    InitQuads();
+    ResetBoard();
     gameState.gameOver = false;
     score = 0;
     goal = 2000;
