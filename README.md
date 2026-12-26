@@ -13,6 +13,7 @@ This is a simple Match-3 clone playable in the web made using Raylib and C.
 - Click another tile to swap
 - Press R to reset the board
 - P to pause/unpause
+- itch.io breaks the full screen mouse selection??
 
 ## Getting Started
 
